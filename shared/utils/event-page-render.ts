@@ -17,11 +17,11 @@ import type { EventPage } from '../schemas/event-page'
 import type { EventPageRenderOptions } from './event-page-links'
 import { Marked } from 'marked'
 import { googleFontsHref } from './event-page-fonts'
-import { escapeHtml, resolveEventHref } from './event-page-links'
+import { escapeHtml, eventLinkAttrs, resolveEventHref } from './event-page-links'
 import { sanitizeEventHtml } from './event-page-sanitize'
 
 export type { EventPageRenderOptions } from './event-page-links'
-export { escapeHtml, resolveEventHref } from './event-page-links'
+export { escapeHtml, eventLinkSlug, resolveEventHref } from './event-page-links'
 
 export function renderEventMarkdown(markdown: string, options: EventPageRenderOptions): string {
   const marked = new Marked({
@@ -33,10 +33,11 @@ export function renderEventMarkdown(markdown: string, options: EventPageRenderOp
       link({ href, title, tokens }: Tokens.Link) {
         const text = this.parser.parseInline(tokens)
         const url = resolveEventHref(href, options)
-        if (!url)
+        const attrs = eventLinkAttrs(href, options)
+        if (!url || !attrs)
           return text
         const external = /^https?:/i.test(url) && !url.startsWith(options.assetOrigin)
-        return `<a href="${escapeHtml(url)}"${title ? ` title="${escapeHtml(title)}"` : ''}${external ? ' rel="noopener"' : ''}>${text}</a>`
+        return `<a ${attrs}${title ? ` title="${escapeHtml(title)}"` : ''}${external ? ' rel="noopener"' : ''}>${text}</a>`
       },
       image({ href, title, text }: Tokens.Image) {
         const url = resolveEventHref(href, options)
@@ -49,9 +50,9 @@ export function renderEventMarkdown(markdown: string, options: EventPageRenderOp
         const meaningful = tokens.filter(token => !(token.type === 'text' && !token.raw.trim()))
         if (meaningful.length === 1 && meaningful[0]!.type === 'link') {
           const link = meaningful[0] as Tokens.Link
-          const url = resolveEventHref(link.href, options)
-          if (url)
-            return `<p class="cta"><a class="button" href="${escapeHtml(url)}">${this.parser.parseInline(link.tokens)}</a></p>\n`
+          const attrs = eventLinkAttrs(link.href, options)
+          if (attrs)
+            return `<p class="cta"><a class="button" ${attrs}>${this.parser.parseInline(link.tokens)}</a></p>\n`
         }
         if (meaningful.length === 1 && meaningful[0]!.type === 'image')
           return `${this.parser.parseInline(tokens)}\n`

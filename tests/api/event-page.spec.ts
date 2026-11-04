@@ -43,6 +43,21 @@ describe('/api/page', () => {
     expect((await fetchWithAuth(`/api/page?slug=${slug}`)).status).toBe(404)
   })
 
+  it('links plain event links straight to their destination, pinging the short link', async () => {
+    const slug = await createLink()
+    createdSlugs.add(`${slug}-rsvp`)
+    createdSlugs.add(`${slug}-donate`)
+    expect((await postJson('/api/link/create', { url: 'https://partiful.com/e/abc', slug: `${slug}-rsvp` })).status).toBe(201)
+    expect((await postJson('/api/link/create', { url: 'https://example.com/give', slug: `${slug}-donate`, unsafe: true })).status).toBe(201)
+    expect((await putJson('/api/page', { slug, page: { ...page, body: 'Hello\n\n[RSVP](/rsvp)\n\n[Donate](/donate)' } })).status).toBe(200)
+
+    const html = await (await fetch(`/${slug}`, { redirect: 'manual' })).text()
+    expect(html).toMatch(new RegExp(`href="https://partiful\\.com/e/abc" ping="[^"]*/${slug}-rsvp"`))
+    // A link with a warning page keeps going through the short link.
+    expect(html).toMatch(new RegExp(`href="[^"]*/${slug}-donate"`))
+    expect(html).not.toContain('https://example.com/give')
+  })
+
   it('rejects pages for missing links, invalid pages and anonymous writes', async () => {
     expect((await putJson('/api/page', { slug: 'no-such-link-xyz', page })).status).toBe(404)
     const slug = await createLink()

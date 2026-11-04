@@ -94,3 +94,25 @@ describe('rich editor HTML', () => {
     expect(render('<p>plain</p>')).not.toContain('Playfair')
   })
 })
+
+describe('direct targets', () => {
+  const direct = { ...options(), directTargets: { 'frost-rsvp': 'https://partiful.com/e/abc' } }
+
+  it('points a plain event link straight at its destination and pings the short link', () => {
+    const html = renderEventMarkdown('[RSVP](/rsvp)\n\n[Donate](/donate)', direct)
+    expect(html).toContain('<a class="button" href="https://partiful.com/e/abc" ping="https://frost.puppy.events/rsvp">RSVP</a>')
+    expect(html).toContain('<a class="button" href="https://frost.puppy.events/donate">Donate</a>')
+  })
+
+  it('does the same for rich-editor HTML', () => {
+    const page = { ...defaultEventPage('Frost'), body: '<p><a class="button" href="/rsvp">RSVP</a> <a href="/rsvp">here</a></p>' }
+    const html = renderEventPageHtml(page, direct)
+    expect(html).toContain('<a class="button" href="https://partiful.com/e/abc" ping="https://frost.puppy.events/rsvp">RSVP</a>')
+    expect(html).toContain('<a href="https://partiful.com/e/abc" ping="https://frost.puppy.events/rsvp">here</a>')
+  })
+
+  it('leaves the editor\'s relative links alone', () => {
+    const page = { ...defaultEventPage('Frost'), body: '<p><a class="button" href="/rsvp">RSVP</a></p>' }
+    expect(renderEventPageHtml(page, { ...direct, keepRelative: true })).toContain('<a class="button" href="/rsvp">RSVP</a>')
+  })
+})

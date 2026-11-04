@@ -195,7 +195,7 @@ export default eventHandler(async (event) => {
       if (eventPage) {
         setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
         setHeader(event, 'Cache-Control', 'no-store')
-        return renderEventPageForRequest(event, link.slug, eventPage)
+        return await renderEventPageForRequest(event, link.slug, eventPage, linkCacheTtl)
       }
 
       if (deviceRedirectUrl) {

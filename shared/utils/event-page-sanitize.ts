@@ -3,7 +3,7 @@
 // preview), so stored HTML is never trusted as-is.
 import type { EventPageRenderOptions } from './event-page-links'
 import xssModule from 'xss'
-import { resolveEventHref } from './event-page-links'
+import { eventLinkAttrs, resolveEventHref } from './event-page-links'
 
 const TEXT_STYLE = ['style']
 // xss is CommonJS: the Workers runtime only exposes its default export, whose
@@ -65,7 +65,9 @@ export function sanitizeEventHtml(html: string, options: EventPageRenderOptions)
     allowCommentTag: false,
     css: { whiteList: ALLOWED_CSS },
     onTagAttr(tag, name, value) {
-      if ((tag === 'a' && name === 'href') || (tag === 'img' && name === 'src')) {
+      if (tag === 'a' && name === 'href')
+        return eventLinkAttrs(value, options) ?? ''
+      if (tag === 'img' && name === 'src') {
         const url = resolveEventHref(value, options)
         return url ? `${name}="${xss.escapeAttrValue(url)}"` : ''
       }

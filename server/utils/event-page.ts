@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import type { EventPage } from '#shared/schemas/event-page'
 import { EventPageSchema } from '#shared/schemas/event-page'
-import { renderEventPageHtml } from '#shared/utils/event-page-render'
+import { eventLinkSlug, renderEventPageHtml } from '#shared/utils/event-page-render'
 import { parseShortDomains, slugToShortUrl } from '#shared/utils/short-domains'
 
 // undefined-charity fork: event pages live in KV next to their link.
@@ -38,7 +38,34 @@ export async function listEventPageSlugs(event: H3Event): Promise<string[]> {
   return slugs
 }
 
-export function renderEventPageForRequest(event: H3Event, slug: string, page: EventPage): string {
+// Current destinations of the page's own links ("/rsvp" -> link `<slug>-rsvp`)
+// that are plain redirects, so the page can link straight to them. Links whose
+// target depends on the visitor or needs a gate (device/geo targets, password,
+// warning, cloaking, proxy, expiry) keep going through the short link.
+async function directTargets(event: H3Event, slug: string, page: EventPage, cacheTtl?: number): Promise<Record<string, string>> {
+  const slugs = new Set<string>()
+  for (const match of page.body.matchAll(/(?:href\s*=\s*["']|\]\()\s*(\/[^"')\s]*)/g)) {
+    const linkSlug = eventLinkSlug(match[1]!, slug)
+    if (linkSlug)
+      slugs.add(linkSlug)
+  }
+  const now = Math.floor(Date.now() / 1000)
+  const entries = await Promise.all([...slugs].map(async (linkSlug) => {
+    try {
+      const link = await getLink(event, linkSlug, cacheTtl)
+      const plain = link && !link.password && !link.unsafe && !link.cloaking && !link.proxy
+        && !link.apple && !link.google && !Object.keys(link.geo ?? {}).length
+        && !(link.expiration && link.expiration <= now)
+      return plain ? [linkSlug, link.url] as const : undefined
+    }
+    catch {
+      return undefined
+    }
+  }))
+  return Object.fromEntries(entries.filter(entry => entry !== undefined))
+}
+
+export async function renderEventPageForRequest(event: H3Event, slug: string, page: EventPage, cacheTtl?: number): Promise<string> {
   const domains = parseShortDomains(useRuntimeConfig(event).public.shortDomains)
   // Uploads and theme files live on Sink's own host (the primary short
   // domain). Requests arriving through the rewrite Worker keep the visitor's
@@ -47,5 +74,5 @@ export function renderEventPageForRequest(event: H3Event, slug: string, page: Ev
   const primary = domains.find(d => !d.prefix)
   const assetOrigin = primary ? `https://${primary.domain}` : getRequestURL(event).origin
   const shortUrl = (s: string) => slugToShortUrl(s, domains, assetOrigin)
-  return renderEventPageHtml(page, { slug, pageUrl: shortUrl(slug), assetOrigin, shortUrl })
+  return renderEventPageHtml(page, { slug, pageUrl: shortUrl(slug), assetOrigin, shortUrl, directTargets: await directTargets(event, slug, page, cacheTtl) })
 }
