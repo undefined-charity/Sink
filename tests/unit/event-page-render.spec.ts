@@ -173,6 +173,7 @@ describe('links layout', () => {
   it('renders the hub with its cards, badge, icons and galleries', () => {
     const html = renderEventPageHtml(hub, options('hub'))
     expect(html).toContain('data-bg="night" data-layout="links"')
+    expect(html).toContain('<title>Undefined — Events</title>')
     expect(html).toContain('<h1><span>Undefined</span></h1>')
     expect(html).toContain('<p class="tagline">Safe &amp; affirming spaces.</p>')
     expect(html).toContain('<h2 id="cards">Events</h2>')

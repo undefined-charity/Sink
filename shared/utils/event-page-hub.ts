@@ -147,8 +147,10 @@ export function renderLinksPageHtml(page: EventPage, options: EventPageRenderOpt
   const cover = page.hero || page.cards.find(card => card.images.length)?.images[0]?.src || ''
   const image = cover ? resolveEventHref(cover, options) : undefined
   const cards = page.cards.map(card => renderCard(card, page, options)).join('\n')
+  // Tab and share title name the section too: "Undefined — Events".
+  const heading = page.heading.trim()
   const head = renderEventPageHead({
-    title: page.title,
+    title: heading && heading !== page.title.trim() ? `${page.title} — ${heading}` : page.title,
     description: summary(page),
     image,
     themeColor: THEME_COLORS[page.background],
