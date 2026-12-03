@@ -49,6 +49,12 @@ async function directTargets(event: H3Event, slug: string, page: EventPage, cach
     if (linkSlug)
       slugs.add(linkSlug)
   }
+  // A links page keeps its targets in its cards rather than in the body.
+  for (const card of page.cards) {
+    const linkSlug = eventLinkSlug(card.href, slug)
+    if (linkSlug)
+      slugs.add(linkSlug)
+  }
   const now = Math.floor(Date.now() / 1000)
   const entries = await Promise.all([...slugs].map(async (linkSlug) => {
     try {

@@ -1,0 +1,52 @@
+---
+title: Event Pages
+description: Serve a one-page site from a short link, as a single event or a hub of links, with photo galleries and themes.
+---
+
+# Event Pages
+
+This fork adds **event pages**: a link can serve a one-page site instead of redirecting. Switch on **Event page** in the link editor and choose a layout. The page is plain HTML and CSS rendered on the Worker, with no client-side script.
+
+## Layouts
+
+| Layout       | For                          | Main fields                                                         |
+| ------------ | ---------------------------- | ------------------------------------------------------------------- |
+| **Event**    | One event                    | Title, when, where, map link, hosted-by line, rich-text body        |
+| **Link hub** | A page of links to elsewhere | Title, tagline, section heading, up to 24 cards, footer small print |
+
+Both layouts share a link-preview image, a theme (`undefined`, `light`, `dark`, `night`) and an accent color.
+
+## Photos
+
+- The **Event** layout takes an optional gallery of up to 12 photos. It replaces the single header image when present.
+- Each **Link hub** card takes up to 8 photos.
+- One photo is shown as a plain image. Two or more become a swipeable strip built with CSS scroll snap.
+- Photos are uploaded through `POST /api/upload/image` (JPEG, PNG, WebP or GIF, 5 MB each) and served from `/_assets/`. Every photo has its own alt text.
+
+## Cards
+
+A card has a title, an optional badge, a description, a link, an optional shown address, an icon from a small built-in set, a color and its photos.
+
+A card link is either a full `https://` address or a path relative to the page. On the page with slug `events`, the card link `/tickets` refers to the link `events-tickets`. The page links straight to that link's destination and adds a `ping` to the short link, so the visit is counted and the destination can be changed later without editing the page. Body links and buttons in the Event layout follow the same rule.
+
+## Storage and API
+
+Pages are stored in KV under `event-page:<slug>` and deleted with their link. Uploaded photos stay in R2.
+
+| Method   | Path             | Purpose                         |
+| -------- | ---------------- | ------------------------------- |
+| `GET`    | `/api/page`      | Read a page (`?slug=`)          |
+| `PUT`    | `/api/page`      | Save a page (`{ slug, page }`)  |
+| `DELETE` | `/api/page`      | Remove a page                   |
+| `GET`    | `/api/page/list` | List the slugs that have a page |
+
+The schema is `EventPageSchema` in `shared/schemas/event-page.ts`. Fields added after the first release all have defaults, so pages stored by an older version keep rendering.
+
+## Code
+
+- `shared/schemas/event-page.ts`: fields and limits for both layouts
+- `shared/utils/event-page-render.ts`: the Event layout, and the entry point `renderEventPageHtml`
+- `shared/utils/event-page-hub.ts`: the Link hub layout
+- `shared/utils/event-page-head.ts`: the shared `<head>` and gallery markup
+- `server/utils/event-page.ts`: storage and link resolution
+- `app/components/dashboard/links/editor/EventPage.vue`, `EventPageCards.vue`, `ImageListUploader.vue`: the editor

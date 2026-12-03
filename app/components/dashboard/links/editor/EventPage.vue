@@ -3,7 +3,7 @@
 // instead of redirecting. Saved by the link form after the link itself.
 import type { EventPage } from '#shared/schemas/event-page'
 import { Eye, Maximize2 } from '@lucide/vue'
-import { defaultEventPage } from '#shared/schemas/event-page'
+import { defaultEventPage, defaultLinksPage, EVENT_PAGE_MAX_IMAGES } from '#shared/schemas/event-page'
 import { renderEventMarkdown, renderEventPageHtml } from '#shared/utils/event-page-render'
 
 const props = defineProps<{
@@ -34,6 +34,26 @@ function update<K extends keyof EventPage>(key: K, value: EventPage[K]) {
   page.value = { ...page.value, [key]: value }
 }
 
+// Switching to the link hub fills in its starting text and look, but only the
+// parts that are still blank or untouched, so switching back and forth loses nothing.
+function setLayout(layout: EventPage['layout']) {
+  if (layout === page.value.layout)
+    return
+  if (layout === 'links') {
+    const start = defaultLinksPage(page.value.title)
+    page.value = {
+      ...page.value,
+      layout,
+      tagline: page.value.tagline || start.tagline || '',
+      heading: page.value.heading || start.heading || '',
+      background: page.value.cards.length ? page.value.background : (start.background ?? page.value.background),
+    }
+  }
+  else {
+    page.value = { ...page.value, layout }
+  }
+}
+
 // Pages saved before the rich editor are Markdown: convert once for editing
 // (event-relative links and uploads stay relative); saving stores HTML.
 watch(() => page.value.format, (format) => {
@@ -55,7 +75,7 @@ const previewHtml = computed(() => {
   const slug = props.slug || 'preview'
   const origin = window.location.origin
   return renderEventPageHtml(
-    { ...page.value, title: page.value.title || 'Untitled event' },
+    { ...page.value, title: page.value.title || (page.value.layout === 'links' ? 'Untitled page' : 'Untitled event') },
     { slug, pageUrl: shortUrl(slug), assetOrigin: origin, shortUrl },
   )
 })
@@ -67,7 +87,7 @@ const previewHtml = computed(() => {
       <div class="space-y-1">
         <Label :for="`${idPrefix}-event-page`" class="text-base">Event page</Label>
         <p class="text-sm text-muted-foreground">
-          Show a one-page event site at this link instead of redirecting. Visits still count in analytics.
+          Show a one-page site at this link instead of redirecting: a single event, or a hub of links with photos. Visits still count in analytics.
         </p>
       </div>
       <Switch :id="`${idPrefix}-event-page`" v-model="enabled" />
@@ -76,11 +96,67 @@ const previewHtml = computed(() => {
     <template v-if="enabled">
       <FieldGroup>
         <Field>
+          <FieldLabel :for="`${idPrefix}-ep-layout`">
+            Layout
+          </FieldLabel>
+          <Select :model-value="page.layout" @update:model-value="setLayout($event as EventPage['layout'])">
+            <SelectTrigger :id="`${idPrefix}-ep-layout`" class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="event">
+                Event (date, place and details)
+              </SelectItem>
+              <SelectItem value="links">
+                Link hub (cards with photos)
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field>
           <FieldLabel :for="`${idPrefix}-ep-title`">
             Title
           </FieldLabel>
-          <Input :id="`${idPrefix}-ep-title`" :model-value="page.title" placeholder="Frostbite After Dark" @update:model-value="update('title', String($event))" />
+          <Input :id="`${idPrefix}-ep-title`" :model-value="page.title" :placeholder="page.layout === 'links' ? 'Undefined' : 'Frostbite After Dark'" @update:model-value="update('title', String($event))" />
         </Field>
+      </FieldGroup>
+
+      <FieldGroup v-if="page.layout === 'links'">
+        <Field>
+          <FieldLabel :for="`${idPrefix}-ep-tagline`">
+            Tagline
+          </FieldLabel>
+          <Input :id="`${idPrefix}-ep-tagline`" :model-value="page.tagline" placeholder="Creating safe &amp; affirming spaces for the LGBTQIA+ community." @update:model-value="update('tagline', String($event))" />
+        </Field>
+        <Field>
+          <FieldLabel :for="`${idPrefix}-ep-heading`">
+            Heading above the cards (optional)
+          </FieldLabel>
+          <Input :id="`${idPrefix}-ep-heading`" :model-value="page.heading" placeholder="Events" @update:model-value="update('heading', String($event))" />
+        </Field>
+        <Field>
+          <FieldLabel>Cards</FieldLabel>
+          <DashboardLinksEditorEventPageCards
+            :model-value="page.cards"
+            :slug="slug"
+            :id-prefix="idPrefix"
+            :accent="page.accent"
+            @update:model-value="update('cards', $event)"
+          />
+          <FieldDescription v-if="!canUpload">
+            Pick the short link above to enable photo uploads.
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel :for="`${idPrefix}-ep-footnote`">
+            Small print (optional)
+          </FieldLabel>
+          <Input :id="`${idPrefix}-ep-footnote`" :model-value="page.footnote" placeholder="BAD DOG® is a registered trademark of Undefined Charity." @update:model-value="update('footnote', String($event))" />
+          <FieldDescription>Shown after the nonprofit line at the foot of the page.</FieldDescription>
+        </Field>
+      </FieldGroup>
+
+      <FieldGroup v-else>
         <Field>
           <FieldLabel :for="`${idPrefix}-ep-when`">
             When
@@ -135,10 +211,12 @@ const previewHtml = computed(() => {
             <span v-if="!canUpload">Pick the short link above to enable image uploads.</span>
           </FieldDescription>
         </Field>
+      </FieldGroup>
 
+      <FieldGroup>
         <Field>
           <FieldLabel :for="`${idPrefix}-ep-hero`">
-            Header image (optional)
+            {{ page.layout === 'links' ? 'Link preview image (optional)' : 'Header image (optional)' }}
           </FieldLabel>
           <DashboardLinksEditorImageUploader
             :model-value="page.hero"
@@ -146,7 +224,23 @@ const previewHtml = computed(() => {
             :input-id="`${idPrefix}-ep-hero`"
             @update:model-value="update('hero', $event || '')"
           />
-          <FieldDescription>Also used as the preview image when the link is shared.</FieldDescription>
+          <FieldDescription>
+            {{ page.layout === 'links' ? 'Shown when the link is shared. Without one, the first card photo is used.' : 'Also used as the preview image when the link is shared.' }}
+          </FieldDescription>
+        </Field>
+
+        <Field v-if="page.layout === 'event'">
+          <FieldLabel :for="`${idPrefix}-ep-photos`">
+            Photo gallery (optional)
+          </FieldLabel>
+          <DashboardLinksEditorImageListUploader
+            :model-value="page.images"
+            :slug="slug"
+            :input-id="`${idPrefix}-ep-photos`"
+            :max="EVENT_PAGE_MAX_IMAGES"
+            @update:model-value="update('images', $event)"
+          />
+          <FieldDescription>Shown in place of the header image. With two or more, visitors swipe between them.</FieldDescription>
         </Field>
 
         <div
@@ -172,6 +266,9 @@ const previewHtml = computed(() => {
                 </SelectItem>
                 <SelectItem value="dark">
                   Dark
+                </SelectItem>
+                <SelectItem value="night">
+                  Night (rainbow glow)
                 </SelectItem>
               </SelectContent>
             </Select>

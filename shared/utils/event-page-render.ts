@@ -17,6 +17,8 @@ import type { EventPage } from '../schemas/event-page'
 import type { EventPageRenderOptions } from './event-page-links'
 import { Marked } from 'marked'
 import { googleFontsHref } from './event-page-fonts'
+import { eventPageLogo, renderEventPageHead, renderGallery } from './event-page-head'
+import { renderLinksPageHtml } from './event-page-hub'
 import { escapeHtml, eventLinkAttrs, resolveEventHref } from './event-page-links'
 import { sanitizeEventHtml } from './event-page-sanitize'
 
@@ -78,44 +80,42 @@ export function renderEventBody(page: EventPage, options: EventPageRenderOptions
 }
 
 export function renderEventPageHtml(page: EventPage, options: EventPageRenderOptions): string {
+  // A link hub is laid out differently enough to have its own renderer.
+  if (page.layout === 'links')
+    return renderLinksPageHtml(page, options)
+
   const e = escapeHtml
   const body = renderEventBody(page, options)
-  const hero = page.hero ? resolveEventHref(page.hero, options) : undefined
+  // The cover is the link-preview image; with a gallery, its first photo stands in.
+  const cover = page.hero || page.images[0]?.src || ''
+  const hero = cover ? resolveEventHref(cover, options) : undefined
+  const gallery = renderGallery(page.images, options, resolveEventHref)
   const whereUrl = page.whereUrl ? resolveEventHref(page.whereUrl, options) : undefined
   const summary = plainSummary(page)
   const where = page.where
     ? (whereUrl ? `<a href="${e(whereUrl)}" rel="noopener">${e(page.where)}</a>` : e(page.where))
     : ''
   const meta = [page.host ? e(page.host) : '', where ? `📍 ${where}` : ''].filter(Boolean).join('<br>')
-  const logo = `${options.assetOrigin}/event/undefined-logo.svg`
+  const logo = eventPageLogo(options)
   const year = new Date().getUTCFullYear()
-
-  return `<!doctype html>
-<html lang="en" data-bg="${e(page.background)}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(page.title)}</title>
-<meta name="description" content="${e(summary)}">
-<link rel="canonical" href="${e(options.pageUrl)}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${e(page.title)}">
-<meta property="og:description" content="${e(summary)}">
-<meta property="og:url" content="${e(options.pageUrl)}">
-${hero ? `<meta property="og:image" content="${e(hero)}">\n<meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
-<meta name="theme-color" content="${e(page.accent)}">
-<link rel="icon" href="${e(logo)}" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+  const head = renderEventPageHead({
+    title: page.title,
+    description: summary,
+    image: hero,
+    themeColor: page.accent,
+    extra: `<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="${e(googleFontsHref(body))}" rel="stylesheet">
-<style>
-:root{--accent:${e(page.accent)};--bg:#fff;--card:rgba(244,244,245,.86);--text:#222;--muted:#555;--heading:#111;--line:rgba(0,0,0,.08)}
+<link href="${e(googleFontsHref(body))}" rel="stylesheet">`,
+    css: `:root{--accent:${e(page.accent)};--bg:#fff;--card:rgba(244,244,245,.86);--text:#222;--muted:#555;--heading:#111;--line:rgba(0,0,0,.08)}
 html[data-bg="dark"]{--bg:#111114;--card:rgba(30,30,36,.92);--text:#e7e7ea;--muted:#a1a1aa;--heading:#fafafa;--line:rgba(255,255,255,.1)}
+html[data-bg="night"]{--bg:#0b0a10;--card:rgba(255,255,255,.055);--text:#f6f1f7;--muted:#a8a0b2;--heading:#fff;--line:rgba(255,255,255,.09)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "Open Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 html[data-bg="undefined"] body::before{content:"";position:absolute;inset:0 0 auto 0;height:760px;background:linear-gradient(180deg,#e3a3ee 0%,#f3b3dc 38%,#fcd9e6 70%,#fff 100%);z-index:-1}
 html[data-bg="light"] body::before{content:"";position:absolute;inset:0 0 auto 0;height:420px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 35%,#fff),#fff);z-index:-1}
 html[data-bg="dark"] body::before{content:"";position:absolute;inset:0 0 auto 0;height:420px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 45%,#111114),#111114);z-index:-1}
+html[data-bg="night"] body::before{content:"";position:fixed;inset:-20vmax;background:radial-gradient(38vmax 38vmax at 10% 0%,rgba(225,58,49,.2),transparent 60%),radial-gradient(34vmax 34vmax at 95% 15%,rgba(100,195,210,.16),transparent 60%),radial-gradient(40vmax 40vmax at 80% 95%,rgba(208,58,146,.18),transparent 60%),radial-gradient(36vmax 36vmax at 5% 85%,rgba(248,209,58,.12),transparent 60%);filter:blur(10px);z-index:-1}
+html[data-bg="night"]{overflow-x:clip}
 a{color:inherit}
 main{max-width:768px;margin:48px auto 64px;padding:0 16px}
 .card{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:32px}
@@ -126,6 +126,12 @@ h2{margin:36px 0 12px;font-size:25px;font-weight:400}
 h3{margin:20px 0 8px;font-size:20px;font-weight:400}
 .meta{margin:0 0 8px;color:var(--muted)}
 .hero{display:block;width:100%;border-radius:8px;margin:20px 0 4px}
+.photos{margin:20px 0 4px}
+.photos .shot{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.photos .gallery{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-radius:8px}
+.photos .gallery::-webkit-scrollbar{display:none}
+.photos .gallery .shot{flex:0 0 86%;width:86%;scroll-snap-align:start}
+.photos .gallery .shot:last-child{scroll-snap-align:end}
 .body ul,.body ol{padding-left:24px}
 .body li{margin:8px 0}
 figure{margin:20px 0}
@@ -147,16 +153,19 @@ footer .org{display:flex;align-items:center;gap:12px;color:var(--text)}
 footer nav{display:flex;gap:16px;margin-left:auto}
 footer nav a{text-decoration:none;opacity:.8}
 footer nav a:hover{opacity:1;text-decoration:underline}
-@media (max-width:600px){.card{padding:22px}main{margin-top:28px}}
-</style>
-</head>
+@media (max-width:600px){.card{padding:22px}main{margin-top:28px}}`,
+  }, options)
+
+  return `<!doctype html>
+<html lang="en" data-bg="${e(page.background)}">
+${head}
 <body>
 <main>
 <article class="card">
 ${page.when ? `<p class="when">${e(page.when)}</p>` : ''}
 <h1>${e(page.title)}</h1>
 ${meta ? `<p class="meta">${meta}</p>` : ''}
-${hero ? `<img class="hero" src="${e(hero)}" alt="">` : ''}
+${gallery ? `<div class="photos">${gallery}</div>` : (hero ? `<img class="hero" src="${e(hero)}" alt="">` : '')}
 <div class="body">
 ${body}
 </div>

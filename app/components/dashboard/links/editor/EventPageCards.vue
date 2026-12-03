@@ -1,0 +1,188 @@
+<script setup lang="ts">
+// undefined-charity fork: the cards of a links-layout event page. Each card is
+// a link with a title, a short description, an icon, a colour and its photos.
+import type { EventPageCard } from '#shared/schemas/event-page'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
+import { emptyEventPageCard, EVENT_PAGE_ICONS, EVENT_PAGE_MAX_CARD_IMAGES, EVENT_PAGE_MAX_CARDS } from '#shared/schemas/event-page'
+
+defineProps<{
+  slug: string
+  idPrefix: string
+  /** Page accent, shown for cards that have no colour of their own. */
+  accent: string
+}>()
+
+const cards = defineModel<EventPageCard[]>({ required: true })
+
+const ICON_LABELS: Record<EventPageCard['icon'], string> = {
+  none: 'No icon',
+  tree: 'Tree',
+  tent: 'Tent',
+  spark: 'Spark',
+  calendar: 'Calendar',
+  ticket: 'Ticket',
+  heart: 'Heart',
+  music: 'Music',
+  star: 'Star',
+  link: 'Link',
+}
+
+function update<K extends keyof EventPageCard>(index: number, key: K, value: EventPageCard[K]) {
+  cards.value = cards.value.map((card, i) => (i === index ? { ...card, [key]: value } : card))
+}
+
+function add() {
+  cards.value = [...cards.value, emptyEventPageCard()]
+}
+
+function remove(index: number) {
+  cards.value = cards.value.filter((_, i) => i !== index)
+}
+
+function move(index: number, by: number) {
+  const target = index + by
+  if (target < 0 || target >= cards.value.length)
+    return
+  const next = [...cards.value]
+  const [item] = next.splice(index, 1)
+  next.splice(target, 0, item!)
+  cards.value = next
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <section
+      v-for="(card, index) in cards"
+      :key="index"
+      class="space-y-4 rounded-xl border p-3"
+      :aria-label="`Card ${index + 1}${card.title ? `: ${card.title}` : ''}`"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-sm font-medium">
+          Card {{ index + 1 }}
+        </p>
+        <div class="flex gap-1">
+          <Button type="button" variant="ghost" size="icon-sm" :disabled="index === 0" :aria-label="`Move card ${index + 1} up`" @click="move(index, -1)">
+            <ArrowUp aria-hidden="true" class="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" :disabled="index === cards.length - 1" :aria-label="`Move card ${index + 1} down`" @click="move(index, 1)">
+            <ArrowDown aria-hidden="true" class="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" :aria-label="`Remove card ${index + 1}`" @click="remove(index)">
+            <Trash2 aria-hidden="true" class="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      <FieldGroup>
+        <div
+          class="
+            grid gap-4
+            sm:grid-cols-[1fr_8rem]
+          "
+        >
+          <Field>
+            <FieldLabel :for="`${idPrefix}-card-${index}-title`">
+              Title
+            </FieldLabel>
+            <Input :id="`${idPrefix}-card-${index}-title`" :model-value="card.title" placeholder="Furwood Campout" @update:model-value="update(index, 'title', String($event))" />
+          </Field>
+          <Field>
+            <FieldLabel :for="`${idPrefix}-card-${index}-badge`">
+              Badge (optional)
+            </FieldLabel>
+            <Input :id="`${idPrefix}-card-${index}-badge`" :model-value="card.badge" placeholder="21+" @update:model-value="update(index, 'badge', String($event))" />
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel :for="`${idPrefix}-card-${index}-text`">
+            Description
+          </FieldLabel>
+          <Input :id="`${idPrefix}-card-${index}-text`" :model-value="card.text" placeholder="A furry weekend retreat in the PNW" @update:model-value="update(index, 'text', String($event))" />
+        </Field>
+        <div
+          class="
+            grid gap-4
+            sm:grid-cols-2
+          "
+        >
+          <Field>
+            <FieldLabel :for="`${idPrefix}-card-${index}-href`">
+              Link
+            </FieldLabel>
+            <Input :id="`${idPrefix}-card-${index}-href`" :model-value="card.href" placeholder="/furwood" @update:model-value="update(index, 'href', String($event))" />
+            <FieldDescription>
+              <code>/furwood</code> points at this page's own link, so you can change where it goes and see its clicks. A full <code>https://</code> address also works.
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel :for="`${idPrefix}-card-${index}-label`">
+              Shown address (optional)
+            </FieldLabel>
+            <Input :id="`${idPrefix}-card-${index}-label`" :model-value="card.label" placeholder="furwoodcampout.com" @update:model-value="update(index, 'label', String($event))" />
+          </Field>
+        </div>
+        <div
+          class="
+            grid gap-4
+            sm:grid-cols-2
+          "
+        >
+          <Field>
+            <FieldLabel :for="`${idPrefix}-card-${index}-icon`">
+              Icon
+            </FieldLabel>
+            <Select :model-value="card.icon" @update:model-value="update(index, 'icon', $event as EventPageCard['icon'])">
+              <SelectTrigger
+                :id="`${idPrefix}-card-${index}-icon`" class="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="icon in EVENT_PAGE_ICONS" :key="icon" :value="icon">
+                  {{ ICON_LABELS[icon] }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel :for="`${idPrefix}-card-${index}-accent`">
+              Color
+            </FieldLabel>
+            <div class="flex items-center gap-2">
+              <input
+                :id="`${idPrefix}-card-${index}-accent`"
+                type="color"
+                class="
+                  h-9 w-12 cursor-pointer rounded-md border bg-transparent p-1
+                "
+                :value="card.accent || accent"
+                @input="update(index, 'accent', ($event.target as HTMLInputElement).value)"
+              >
+              <Input :model-value="card.accent" class="font-mono" placeholder="Page accent" :aria-label="`Card ${index + 1} color hex`" @update:model-value="update(index, 'accent', String($event))" />
+            </div>
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel :for="`${idPrefix}-card-${index}-photos`">
+            Photos (optional)
+          </FieldLabel>
+          <DashboardLinksEditorImageListUploader
+            :model-value="card.images"
+            :slug="slug"
+            :input-id="`${idPrefix}-card-${index}-photos`"
+            :max="EVENT_PAGE_MAX_CARD_IMAGES"
+            @update:model-value="update(index, 'images', $event)"
+          />
+          <FieldDescription>With two or more, visitors swipe between them. Photos are cropped to 16:9.</FieldDescription>
+        </Field>
+      </FieldGroup>
+    </section>
+
+    <Button type="button" variant="outline" class="w-full" :disabled="cards.length >= EVENT_PAGE_MAX_CARDS" @click="add">
+      <Plus aria-hidden="true" class="size-4" />
+      Add card
+    </Button>
+  </div>
+</template>

@@ -64,6 +64,7 @@ export default defineConfig({
               { text: 'Links', link: '/features/links' },
               { text: 'Analytics and Realtime', link: '/features/analytics' },
               { text: 'Workers AI', link: '/features/ai' },
+              { text: 'Event Pages', link: '/features/event-pages' },
             ] },
             { text: 'Operations', items: [
               { text: 'Import and Export', link: '/features/import-export' },

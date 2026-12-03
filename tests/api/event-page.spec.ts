@@ -58,6 +58,44 @@ describe('/api/page', () => {
     expect(html).not.toContain('https://example.com/give')
   })
 
+  it('serves a links-layout page whose cards go straight to their own links\' destinations', async () => {
+    const slug = await createLink()
+    createdSlugs.add(`${slug}-furwood`)
+    expect((await postJson('/api/link/create', { url: 'https://furwoodcampout.com/', slug: `${slug}-furwood` })).status).toBe(201)
+    const hub = {
+      layout: 'links',
+      title: 'Undefined',
+      tagline: 'Safe spaces.',
+      heading: 'Events',
+      background: 'night',
+      cards: [
+        { title: 'Furwood Campout', badge: '21+', href: '/furwood', icon: 'tree', accent: '#3fb06f', images: [{ src: `/_assets/images/${slug}/a.jpg`, alt: 'Group photo' }, { src: `/_assets/images/${slug}/b.jpg` }] },
+        { title: 'Elsewhere', href: 'https://example.org/' },
+      ],
+    }
+    const saved = await putJson('/api/page', { slug, page: hub })
+    expect(saved.status).toBe(200)
+    const { page: stored } = await saved.json() as { page: { layout: string, cards: { images: unknown[] }[] } }
+    expect(stored.layout).toBe('links')
+    expect(stored.cards[0]!.images).toHaveLength(2)
+
+    const served = await fetch(`/${slug}`, { redirect: 'manual' })
+    expect(served.status).toBe(200)
+    const html = await served.text()
+    expect(html).toContain('data-layout="links"')
+    expect(html).toContain('<h1><span>Undefined</span></h1>')
+    expect(html).toMatch(new RegExp(`href="https://furwoodcampout\\.com/" ping="[^"]*/${slug}-furwood"`))
+    expect(html).toContain('href="https://example.org/"')
+    expect(html).toContain('<span class="gallery">')
+    expect(html).toContain('<span class="pill">21+</span>')
+  })
+
+  it('rejects a links page with an invalid card', async () => {
+    const slug = await createLink()
+    expect((await putJson('/api/page', { slug, page: { layout: 'links', title: 'Hub', cards: [{ title: '', href: '/x' }] } })).status).toBe(400)
+    expect((await putJson('/api/page', { slug, page: { layout: 'links', title: 'Hub', cards: [{ title: 'A', href: '/x', icon: 'rocket' }] } })).status).toBe(400)
+  })
+
   it('rejects pages for missing links, invalid pages and anonymous writes', async () => {
     expect((await putJson('/api/page', { slug: 'no-such-link-xyz', page })).status).toBe(404)
     const slug = await createLink()

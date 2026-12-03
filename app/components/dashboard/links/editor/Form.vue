@@ -6,7 +6,7 @@ import { useForm } from '@tanstack/vue-form'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { z } from 'zod'
-import { EventPageSchema } from '#shared/schemas/event-page'
+import { emptyEventPage, EventPageSchema } from '#shared/schemas/event-page'
 import { MAX_URL_LENGTH, nanoid, SlugSchema } from '#shared/schemas/link'
 import { buildSlug, isValidShortSubdomain, primaryShortDomain } from '#shared/utils/short-domains'
 
@@ -50,7 +50,7 @@ const defaultValues = createLinkFormInitialValues(props.link)
 // undefined-charity fork: optional event page served at this link.
 const eventPageEnabled = ref(false)
 const hadEventPage = ref(false)
-const eventPage = ref<EventPage>({ title: '', when: '', where: '', whereUrl: '', host: '', format: 'html', body: '', hero: '', accent: '#ea580c', background: 'undefined' })
+const eventPage = ref<EventPage>(emptyEventPage())
 // The page lives outside the link form, so its edits must count as unsaved
 // changes too (they enable Save and the close-without-saving warning).
 const eventPageSnapshot = () => (eventPageEnabled.value ? JSON.stringify(eventPage.value) : 'off')

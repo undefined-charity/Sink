@@ -418,6 +418,14 @@ const toolSelect = 'h-8 rounded-md border bg-background px-2 text-sm'
   --card: rgba(30, 30, 36, 0.94);
   background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 45%, #111114), #111114);
 }
+.event-surface[data-bg='night'] {
+  --text: #f6f1f7;
+  --heading: #fff;
+  --card: rgba(255, 255, 255, 0.055);
+  background:
+    radial-gradient(60% 60% at 10% 0%, rgba(225, 58, 49, 0.2), transparent 60%),
+    radial-gradient(60% 60% at 95% 15%, rgba(100, 195, 210, 0.16), transparent 60%), #0b0a10;
+}
 .event-card {
   background: var(--card);
   color: var(--text);

@@ -116,3 +116,108 @@ describe('direct targets', () => {
     expect(renderEventPageHtml(page, { ...direct, keepRelative: true })).toContain('<a class="button" href="/rsvp">RSVP</a>')
   })
 })
+
+describe('pages stored before the links layout', () => {
+  it('still parse, as the event layout with no gallery or cards', () => {
+    const stored = { title: 'Old page', when: 'Sat', where: '', whereUrl: '', host: '', format: 'html', body: '<p>Hi</p>', hero: '', accent: '#ea580c', background: 'dark' }
+    const page = EventPageSchema.parse(stored)
+    expect(page.layout).toBe('event')
+    expect(page.images).toEqual([])
+    expect(page.cards).toEqual([])
+    const html = renderEventPageHtml(page, options())
+    expect(html).toContain('<h1>Old page</h1>')
+    expect(html).not.toContain('class="gallery"')
+    expect(html).not.toContain('data-layout="links"')
+  })
+})
+
+describe('event photo gallery', () => {
+  it('shows several photos as a swipeable strip and uses the first as the preview image', () => {
+    const page = EventPageSchema.parse({
+      ...defaultEventPage('Frost'),
+      images: [{ src: '/_assets/images/frost/a.jpg', alt: 'The "dance" floor' }, { src: '/_assets/images/frost/b.jpg' }],
+    })
+    const html = renderEventPageHtml(page, options())
+    expect(html).toContain('<div class="photos"><div class="gallery">')
+    expect(html).toContain('src="https://puppy.events/_assets/images/frost/a.jpg" alt="The &quot;dance&quot; floor"')
+    expect(html).toContain('<meta property="og:image" content="https://puppy.events/_assets/images/frost/a.jpg">')
+    expect(html).not.toContain('class="hero"')
+  })
+
+  it('shows one photo plain, and drops photos with unsafe addresses', () => {
+    const page = EventPageSchema.parse({
+      ...defaultEventPage('Frost'),
+      images: [{ src: 'javascript:alert(1)' }, { src: '/_assets/images/frost/a.jpg' }],
+    })
+    const html = renderEventPageHtml(page, options())
+    expect(html).toContain('<div class="photos"><img class="shot"')
+    expect(html).not.toContain('javascript:')
+  })
+})
+
+describe('links layout', () => {
+  const hub = EventPageSchema.parse({
+    layout: 'links',
+    title: 'Undefined',
+    tagline: 'Safe & affirming spaces.',
+    heading: 'Events',
+    background: 'night',
+    footnote: 'BAD DOG® is a registered trademark of Undefined Charity.',
+    cards: [
+      { title: 'Furwood Campout', badge: '21+', text: 'A furry <weekend>', href: '/furwood', label: 'furwoodcampout.com', accent: '#3fb06f', icon: 'tree', images: [{ src: '/_assets/images/hub/f1.jpg', alt: 'Group photo' }, { src: '/_assets/images/hub/f2.jpg' }] },
+      { title: 'BAD DOG®', href: 'https://baddogparty.com/', icon: 'spark', images: [{ src: '/_assets/images/hub/b1.jpg' }] },
+      { title: 'Broken', href: 'javascript:alert(1)' },
+    ],
+  })
+
+  it('renders the hub with its cards, badge, icons and galleries', () => {
+    const html = renderEventPageHtml(hub, options('hub'))
+    expect(html).toContain('data-bg="night" data-layout="links"')
+    expect(html).toContain('<h1><span>Undefined</span></h1>')
+    expect(html).toContain('<p class="tagline">Safe &amp; affirming spaces.</p>')
+    expect(html).toContain('<h2 id="cards">Events</h2>')
+    expect(html).toContain('<span class="pill">21+</span>')
+    expect(html).toContain('<span class="s">A furry &lt;weekend&gt;</span>')
+    expect(html).toContain('<span class="u">furwoodcampout.com</span>')
+    expect(html).toContain('style="--c:#3fb06f"')
+    expect(html).toContain('<span class="gallery"><img class="shot" src="https://puppy.events/_assets/images/hub/f1.jpg" alt="Group photo"')
+    // One photo: no gallery wrapper.
+    expect(html).toContain('</span><img class="shot" src="https://puppy.events/_assets/images/hub/b1.jpg"')
+    expect(html).toContain('BAD DOG<sup class="r">®</sup>')
+    expect(html).toContain('/event/undefined-logo.svg')
+    expect(html).toContain('EIN&nbsp;33&#8209;3432965. BAD DOG<sup class="r">®</sup> is a registered trademark')
+    expect(html).toContain('<meta property="og:image" content="https://puppy.events/_assets/images/hub/f1.jpg">')
+    // No Google Fonts and no executable script on a hub page.
+    expect(html).not.toContain('fonts.googleapis.com')
+    expect(html.match(/<script/g)).toHaveLength(1)
+    expect(html).toContain('<script type="application/ld+json">')
+  })
+
+  it('points card links at the page\'s own links, and straight at their destination when known', () => {
+    const plain = renderEventPageHtml(hub, options('hub'))
+    expect(plain).toContain('href="https://hub.puppy.events/furwood" target="_blank" rel="noopener"')
+    expect(plain).toContain('href="https://baddogparty.com/" target="_blank" rel="noopener"')
+
+    const direct = renderEventPageHtml(hub, { ...options('hub'), directTargets: { 'hub-furwood': 'https://furwoodcampout.com/' } })
+    expect(direct).toContain('href="https://furwoodcampout.com/" ping="https://hub.puppy.events/furwood" target="_blank" rel="noopener"')
+    expect(direct).toContain('"sameAs":["https://furwoodcampout.com/","https://baddogparty.com/"]')
+  })
+
+  it('shows a card with an unusable link as plain text, not a link', () => {
+    const html = renderEventPageHtml(hub, options('hub'))
+    expect(html).toContain('<li><div class="link"')
+    expect(html).not.toContain('javascript:')
+  })
+
+  it('uses the cover image for previews when one is set', () => {
+    const html = renderEventPageHtml({ ...hub, hero: '/_assets/images/hub/og.jpg' }, options('hub'))
+    expect(html).toContain('<meta property="og:image" content="https://puppy.events/_assets/images/hub/og.jpg">')
+  })
+
+  it('validates cards', () => {
+    expect(EventPageSchema.safeParse({ layout: 'links', title: 'x', cards: [{ title: '', href: '/a' }] }).success).toBe(false)
+    expect(EventPageSchema.safeParse({ layout: 'links', title: 'x', cards: [{ title: 'A', href: '/a', accent: 'red' }] }).success).toBe(false)
+    expect(EventPageSchema.safeParse({ layout: 'links', title: 'x', cards: [{ title: 'A', href: '/a', icon: 'rocket' }] }).success).toBe(false)
+    expect(EventPageSchema.safeParse({ layout: 'links', title: 'x', cards: [{ title: 'A', href: '/a' }] }).success).toBe(true)
+  })
+})
