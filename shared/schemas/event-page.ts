@@ -13,7 +13,7 @@ import { z } from 'zod'
 export const EVENT_PAGE_BACKGROUNDS = ['undefined', 'light', 'dark', 'night'] as const
 export const EVENT_PAGE_LAYOUTS = ['event', 'links'] as const
 /** Built-in card icons (drawn by the renderer; no uploads, no markup from users). */
-export const EVENT_PAGE_ICONS = ['none', 'tree', 'tent', 'spark', 'calendar', 'ticket', 'heart', 'music', 'star', 'link'] as const
+export const EVENT_PAGE_ICONS = ['none', 'tree', 'tent', 'party', 'spark', 'calendar', 'ticket', 'heart', 'music', 'star', 'link'] as const
 
 export const EVENT_PAGE_MAX_IMAGES = 12
 export const EVENT_PAGE_MAX_CARDS = 24

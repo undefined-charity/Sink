@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSlug, isValidShortSubdomain, parseShortDomains, slugShortDomain, slugToShortUrl, splitSlug } from '../../shared/utils/short-domains'
+import { buildSlug, isValidShortSubdomain, parseShortDomains, shortUrlsAsVisited, shortUrlToSlug, slugShortDomain, slugToShortUrl, splitSlug } from '../../shared/utils/short-domains'
 
 const domains = parseShortDomains('{"puppy.events":{},"seattlegay.events":{"prefix":"sge"},"seattlenaked.men":{"prefix":"SNM"}}')
 const origin = 'https://puppy.events'
@@ -61,5 +61,39 @@ describe('buildSlug', () => {
     expect(isValidShortSubdomain('')).toBe(true)
     expect(isValidShortSubdomain('frost2')).toBe(true)
     expect(isValidShortSubdomain('frost-bite')).toBe(false)
+  })
+})
+
+describe('shortUrlToSlug', () => {
+  it.each([
+    ['https://frostbiteafters.puppy.events/', 'frostbiteafters'],
+    ['https://puppy.events/frostbiteafters/rsvp', 'frostbiteafters-rsvp'],
+    ['https://seattlegay.events', 'sge'],
+    ['https://www.seattlenaked.men/CageCheck/', 'snm-cagecheck'],
+    ['https://cagecheck.seattlenaked.men/rsvp', 'snm-cagecheck-rsvp'],
+  ])('%s -> %s', (url, slug) => {
+    expect(shortUrlToSlug(url, domains)).toBe(slug)
+  })
+
+  it('ignores other hosts and junk', () => {
+    expect(shortUrlToSlug('https://example.com/snm', domains)).toBeUndefined()
+    expect(shortUrlToSlug('not a url', domains)).toBeUndefined()
+  })
+})
+
+describe('shortUrlsAsVisited', () => {
+  it('uses the visited address for the page and its sub-links', () => {
+    const shortUrl = shortUrlsAsVisited('https://seattlenaked.men/cagecheck/', 'snm-cagecheck', domains, origin)
+    expect(shortUrl('snm-cagecheck')).toBe('https://seattlenaked.men/cagecheck')
+    expect(shortUrl('snm-cagecheck-rsvp')).toBe('https://seattlenaked.men/cagecheck/rsvp')
+    expect(shortUrl('snm-discord')).toBe('https://discord.seattlenaked.men')
+  })
+
+  it('keeps the default addresses when the visited one is missing or not this slug', () => {
+    for (const visited of [undefined, 'https://evil.example/cagecheck', 'https://seattlenaked.men/other', 'https://cagecheck.seattlenaked.men/typo']) {
+      const shortUrl = shortUrlsAsVisited(visited, 'snm-cagecheck', domains, origin)
+      expect(shortUrl('snm-cagecheck')).toBe('https://cagecheck.seattlenaked.men')
+      expect(shortUrl('snm-cagecheck-rsvp')).toBe('https://cagecheck.seattlenaked.men/rsvp')
+    }
   })
 })

@@ -18,6 +18,7 @@ const ICON_LABELS: Record<EventPageCard['icon'], string> = {
   none: 'No icon',
   tree: 'Tree',
   tent: 'Tent',
+  party: 'Party',
   spark: 'Spark',
   calendar: 'Calendar',
   ticket: 'Ticket',

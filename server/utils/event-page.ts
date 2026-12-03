@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import type { EventPage } from '#shared/schemas/event-page'
 import { EventPageSchema } from '#shared/schemas/event-page'
 import { eventLinkSlug, renderEventPageHtml } from '#shared/utils/event-page-render'
-import { parseShortDomains, slugToShortUrl } from '#shared/utils/short-domains'
+import { parseShortDomains, shortUrlsAsVisited } from '#shared/utils/short-domains'
 
 // undefined-charity fork: event pages live in KV next to their link.
 const PREFIX = 'event-page:'
@@ -79,6 +79,9 @@ export async function renderEventPageForRequest(event: H3Event, slug: string, pa
   // /_assets/... into a slug.
   const primary = domains.find(d => !d.prefix)
   const assetOrigin = primary ? `https://${primary.domain}` : getRequestURL(event).origin
-  const shortUrl = (s: string) => slugToShortUrl(s, domains, assetOrigin)
+  // The front Worker passes the address the visitor used, so a page reached as
+  // <domain>/<name> names itself and its sub-links that way rather than
+  // <name>.<domain>. The value is only honoured when it maps back to this slug.
+  const shortUrl = shortUrlsAsVisited(getHeader(event, 'x-short-url'), slug, domains, assetOrigin)
   return renderEventPageHtml(page, { slug, pageUrl: shortUrl(slug), assetOrigin, shortUrl, directTargets: await directTargets(event, slug, page, cacheTtl) })
 }

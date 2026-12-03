@@ -29,6 +29,10 @@ A card has a title, an optional badge, a description, a link, an optional shown 
 
 A card link is either a full `https://` address or a path relative to the page. On the page with slug `events`, the card link `/tickets` refers to the link `events-tickets`. The page links straight to that link's destination and adds a `ping` to the short link, so the visit is counted and the destination can be changed later without editing the page. Body links and buttons in the Event layout follow the same rule.
 
+## Addresses
+
+With several short domains configured, a page has two equivalent addresses: `<name>.<domain>` and `<domain>/<name>`. The front Worker sends the address the visitor used in the `x-short-url` request header, and the page uses it for its canonical URL and for the `ping` targets of its links. The header is ignored unless it maps back to the page's own slug.
+
 ## Storage and API
 
 Pages are stored in KV under `event-page:<slug>` and deleted with their link. Uploaded photos stay in R2.

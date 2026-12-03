@@ -18,6 +18,7 @@ type IconName = EventPageCard['icon']
 const ICONS: Record<Exclude<IconName, 'none'>, string> = {
   tree: '<path d="M12 2 6 10h3l-4 6h5v5h4v-5h5l-4-6h3z"/>',
   tent: '<path d="M3 20 12 4l9 16z"/><path d="M12 20v-6M9.5 20 12 14l2.5 6"/>',
+  party: '<path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18.4 5.6l-2.1 2.1M21 12h-3"/><path d="M6 21l4-10 7 7z"/>',
   spark: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18.4 5.6l-2.1 2.1M21 12h-3M12 21v-3M5.6 18.4l2.1-2.1M18.4 18.4l-2.1-2.1"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
   ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/>',

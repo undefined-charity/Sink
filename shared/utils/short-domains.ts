@@ -79,6 +79,48 @@ export function slugToShortUrl(slug: string, domains: ShortDomain[], fallbackOri
   return `https://${host}${parts.path ? `/${parts.path}` : ''}`
 }
 
+/**
+ * Slug a public URL stands for, mirroring the front Worker:
+ * https://seattlenaked.men/cagecheck/rsvp -> snm-cagecheck-rsvp. Undefined
+ * when the URL is not on a short domain.
+ */
+export function shortUrlToSlug(url: string, domains: ShortDomain[]): string | undefined {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  }
+  catch {
+    return undefined
+  }
+  const host = parsed.hostname.toLowerCase()
+  const domain = domains.find(d => host === d.domain || host.endsWith(`.${d.domain}`))
+  if (!domain)
+    return undefined
+  const sub = host === domain.domain ? '' : host.slice(0, -domain.domain.length - 1)
+  return buildSlug(domain, sub === 'www' ? '' : sub, parsed.pathname)
+}
+
+/**
+ * A slug has more than one public address (cagecheck.seattlenaked.men and
+ * seattlenaked.men/cagecheck are the same link). Returns a `shortUrl` that prefers the address the
+ * visitor used: `visited` when it really is `slug`, and paths under it for the
+ * slug's own sub-links. Everything else keeps its default address.
+ */
+export function shortUrlsAsVisited(visited: string | undefined, slug: string, domains: ShortDomain[], fallbackOrigin: string): (slug: string) => string {
+  const standard = (s: string) => slugToShortUrl(s, domains, fallbackOrigin)
+  const own = slug.toLowerCase()
+  if (!visited || shortUrlToSlug(visited, domains) !== own)
+    return standard
+  const url = new URL(visited)
+  const base = `https://${url.hostname.toLowerCase()}${url.pathname.replace(/\/+$/, '')}`
+  return (s: string) => {
+    const lower = s.toLowerCase()
+    if (lower === own)
+      return base
+    return lower.startsWith(`${own}-`) ? `${base}/${lower.slice(own.length + 1)}` : standard(s)
+  }
+}
+
 export function withoutScheme(url: string): string {
   return url.replace(/^https?:\/\//, '')
 }
