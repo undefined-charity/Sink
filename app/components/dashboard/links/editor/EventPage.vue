@@ -240,7 +240,7 @@ const previewHtml = computed(() => {
             :max="EVENT_PAGE_MAX_IMAGES"
             @update:model-value="update('images', $event)"
           />
-          <FieldDescription>Shown in place of the header image. With two or more, visitors swipe between them.</FieldDescription>
+          <FieldDescription>Shown in place of the header image. With two or more, visitors swipe between them. A photo fills a 16:9 frame, so click it to choose the part shown, or switch it to show the whole photo. To put photos between paragraphs instead, use the image button in the page content toolbar.</FieldDescription>
         </Field>
 
         <div

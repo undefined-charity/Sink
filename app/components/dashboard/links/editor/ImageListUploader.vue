@@ -57,7 +57,7 @@ async function handleFiles(files: File[]) {
       try {
         const src = await uploadOne(file)
         if (src)
-          images.value = [...images.value, { src, alt: '' }]
+          images.value = [...images.value, { src, alt: '', fit: 'cover', focusX: 50, focusY: 50 }]
       }
       catch (error) {
         console.error(error)
@@ -83,8 +83,52 @@ function onDrop(event: DragEvent) {
   handleFiles([...(event.dataTransfer?.files ?? [])])
 }
 
+function patch(index: number, changes: Partial<EventPageImage>) {
+  images.value = images.value.map((image, i) => (i === index ? { ...image, ...changes } : image))
+}
+
 function setAlt(index: number, alt: string) {
-  images.value = images.value.map((image, i) => (i === index ? { ...image, alt } : image))
+  patch(index, { alt })
+}
+
+// A photo that fills the frame is cropped; clicking a spot moves that spot to
+// the middle of the frame (as far as the photo's edges allow).
+function setFocusFromClick(index: number, event: MouseEvent) {
+  const img = (event.currentTarget as HTMLElement).querySelector('img')
+  const image = images.value[index]
+  // detail is 0 for a keyboard "click", which has no position.
+  if (!img || !image || !img.naturalWidth || event.detail === 0)
+    return
+  const box = img.getBoundingClientRect()
+  const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight)
+  const axis = (click: number, size: number, natural: number, focus: number) => {
+    const overflow = natural * scale - size
+    if (overflow < 1)
+      return 50
+    const point = click + overflow * focus / 100
+    return Math.round(Math.min(Math.max((point - size / 2) / overflow, 0), 1) * 100)
+  }
+  patch(index, {
+    focusX: axis(event.clientX - box.left, box.width, img.naturalWidth, image.focusX),
+    focusY: axis(event.clientY - box.top, box.height, img.naturalHeight, image.focusY),
+  })
+}
+
+const NUDGES: Record<string, [number, number]> = {
+  ArrowLeft: [-5, 0],
+  ArrowRight: [5, 0],
+  ArrowUp: [0, -5],
+  ArrowDown: [0, 5],
+}
+
+function nudgeFocus(index: number, event: KeyboardEvent) {
+  const step = NUDGES[event.key]
+  const image = images.value[index]
+  if (!step || !image)
+    return
+  event.preventDefault()
+  const clamp = (value: number) => Math.min(Math.max(value, 0), 100)
+  patch(index, { focusX: clamp(image.focusX + step[0]), focusY: clamp(image.focusY + step[1]) })
 }
 
 function remove(index: number) {
@@ -124,10 +168,28 @@ function move(index: number, by: number) {
       "
     >
       <li v-for="(image, index) in images" :key="image.src" class="space-y-2">
-        <AspectRatio :ratio="16 / 9" class="relative">
+        <AspectRatio
+          :ratio="16 / 9" class="relative overflow-hidden rounded-md bg-muted"
+        >
+          <button
+            v-if="image.fit === 'cover'"
+            type="button"
+            class="block size-full cursor-crosshair"
+            :aria-label="`Photo ${index + 1}: choose the part to keep in view. Click a spot, or use the arrow keys.`"
+            @click="setFocusFromClick(index, $event)"
+            @keydown="nudgeFocus(index, $event)"
+          >
+            <img
+              :src="image.src" :alt="image.alt || `Photo ${index + 1}`" class="
+                size-full object-cover
+              "
+              :style="{ objectPosition: `${image.focusX}% ${image.focusY}%` }"
+            >
+          </button>
           <img
+            v-else
             :src="image.src" :alt="image.alt || `Photo ${index + 1}`" class="
-              size-full rounded-md object-cover
+              size-full object-contain
             "
           >
           <div class="absolute top-2 right-2 flex gap-1">
@@ -156,6 +218,19 @@ function move(index: number, by: number) {
             </Button>
           </div>
         </AspectRatio>
+        <Select :model-value="image.fit" @update:model-value="patch(index, { fit: $event as EventPageImage['fit'] })">
+          <SelectTrigger class="w-full" :aria-label="`How photo ${index + 1} fits its frame`">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="cover">
+              Fill the frame (click the photo to choose the part shown)
+            </SelectItem>
+            <SelectItem value="whole">
+              Show the whole photo
+            </SelectItem>
+          </SelectContent>
+        </Select>
         <Input
           :model-value="image.alt"
           :aria-label="`Description of photo ${index + 1}`"

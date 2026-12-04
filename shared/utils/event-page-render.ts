@@ -17,7 +17,7 @@ import type { EventPage } from '../schemas/event-page'
 import type { EventPageRenderOptions } from './event-page-links'
 import { Marked } from 'marked'
 import { googleFontsHref } from './event-page-fonts'
-import { eventPageLogo, renderEventPageHead, renderGallery } from './event-page-head'
+import { eventPageLogo, GALLERY_NAV_CSS, galleryScriptFor, renderEventPageHead, renderGallery } from './event-page-head'
 import { renderLinksPageHtml } from './event-page-hub'
 import { escapeHtml, eventLinkAttrs, resolveEventHref } from './event-page-links'
 import { sanitizeEventHtml } from './event-page-sanitize'
@@ -128,8 +128,11 @@ h3{margin:20px 0 8px;font-size:20px;font-weight:400}
 .hero{display:block;width:100%;border-radius:8px;margin:20px 0 4px}
 .photos{margin:20px 0 4px}
 .photos .shot{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.photos .shot.whole{object-fit:contain;background:color-mix(in srgb,currentColor 8%,transparent)}
+.photos .shot.solo{aspect-ratio:auto;max-height:640px}
 .photos .gallery{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-radius:8px}
 .photos .gallery::-webkit-scrollbar{display:none}
+${GALLERY_NAV_CSS}
 .photos .gallery .shot{flex:0 0 86%;width:86%;scroll-snap-align:start}
 .photos .gallery .shot:last-child{scroll-snap-align:end}
 .body ul,.body ol{padding-left:24px}
@@ -175,6 +178,6 @@ ${body}
 <a class="org" href="https://undefined.charity" style="text-decoration:none"><img src="${e(logo)}" alt="Undefined"><span>© Undefined ${year} · 501(c)(3) Nonprofit · EIN 33-3432965</span></a>
 <nav><a href="https://undefined.charity/terms/">Terms &amp; Conditions</a><a href="https://undefined.charity/privacy/">Privacy Policy</a></nav>
 </footer>
-</body>
+${galleryScriptFor(gallery)}</body>
 </html>`
 }

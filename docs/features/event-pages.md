@@ -5,7 +5,7 @@ description: Serve a one-page site from a short link, as a single event or a hub
 
 # Event Pages
 
-This fork adds **event pages**: a link can serve a one-page site instead of redirecting. Switch on **Event page** in the link editor and choose a layout. The page is plain HTML and CSS rendered on the Worker, with no client-side script.
+This fork adds **event pages**: a link can serve a one-page site instead of redirecting. Switch on **Event page** in the link editor and choose a layout. The page is plain HTML and CSS rendered on the Worker. Its only script is a few fixed lines that drive the previous/next arrows on photo strips; everything else works without it.
 
 ## Layouts
 
@@ -20,7 +20,9 @@ Both layouts share a link-preview image, a theme (`undefined`, `light`, `dark`, 
 
 - The **Event** layout takes an optional gallery of up to 12 photos. It replaces the single header image when present.
 - Each **Link hub** card takes up to 8 photos.
-- One photo is shown as a plain image. Two or more become a swipeable strip built with CSS scroll snap.
+- A photo either fills a 16:9 frame (`fit: cover`, cropped around its focus point `focusX` / `focusY`, set by clicking the photo in the editor) or is shown whole (`fit: whole`): at its own shape when it stands alone, scaled into the frame when it is part of a strip.
+- The **Event** layout's rich-text body also takes images anywhere in the text; the toolbar's image button accepts several files at once.
+- One photo is shown as a plain image. Two or more become a strip built with CSS scroll snap: it swipes on touch screens and shows previous/next arrows on devices with a mouse.
 - Photos are uploaded through `POST /api/upload/image` (JPEG, PNG, WebP or GIF, 5 MB each) and served from `/_assets/`. Every photo has its own alt text.
 
 ## Cards

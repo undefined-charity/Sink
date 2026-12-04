@@ -172,29 +172,37 @@ const imageInput = useTemplateRef<HTMLInputElement>('imageInput')
 const uploading = ref(false)
 
 async function onImagePicked(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const files = [...((event.target as HTMLInputElement).files ?? [])]
   if (imageInput.value)
     imageInput.value.value = ''
-  if (!file)
+  if (!files.length)
     return
   if (!props.slug) {
     toast.error('Pick the short link first — images are stored under it.')
     return
   }
-  if (!IMAGE_ALLOWED_TYPES.includes(file.type) || file.size > IMAGE_MAX_SIZE) {
-    toast.error('Images must be JPEG, PNG, WebP or GIF, up to 5 MB.')
-    return
-  }
   uploading.value = true
+  const uploaded: { type: 'image', attrs: { src: string, alt: string } }[] = []
   try {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('slug', props.slug)
-    const { url } = await useAPI<{ url: string }>('/api/upload/image', { method: 'POST', body: formData })
-    e().setImage({ src: url, alt: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') }).run()
-  }
-  catch (error) {
-    toast.error('Image upload failed', { description: error instanceof Error ? error.message : String(error) })
+    // One request per file; the images then go in at the cursor together, in the order picked.
+    for (const file of files) {
+      if (!IMAGE_ALLOWED_TYPES.includes(file.type) || file.size > IMAGE_MAX_SIZE) {
+        toast.error('Images must be JPEG, PNG, WebP or GIF, up to 5 MB.', { description: file.name })
+        continue
+      }
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('slug', props.slug)
+        const { url } = await useAPI<{ url: string }>('/api/upload/image', { method: 'POST', body: formData })
+        uploaded.push({ type: 'image', attrs: { src: url, alt: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') } })
+      }
+      catch (error) {
+        toast.error('Image upload failed', { description: `${file.name}: ${error instanceof Error ? error.message : String(error)}` })
+      }
+    }
+    if (uploaded.length)
+      e().insertContent(uploaded).run()
   }
   finally {
     uploading.value = false
@@ -352,7 +360,7 @@ const toolSelect = 'h-8 rounded-md border bg-background px-2 text-sm'
           class="size-4"
         />
       </button>
-      <button type="button" :class="toolButton" :disabled="uploading || !slug" aria-label="Insert image" :title="slug ? 'Insert image' : 'Pick the short link first'" @click="imageInput?.click()">
+      <button type="button" :class="toolButton" :disabled="uploading || !slug" aria-label="Insert images" :title="slug ? 'Insert images (pick one or several)' : 'Pick the short link first'" @click="imageInput?.click()">
         <Loader2
           v-if="uploading" class="
             size-4
@@ -383,7 +391,7 @@ const toolSelect = 'h-8 rounded-md border bg-background px-2 text-sm'
         />
       </button>
       <input
-        ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="
+        ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="
           hidden
         " @change="onImagePicked"
       >

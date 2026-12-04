@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultEventPage, EventPageSchema } from '../../shared/schemas/event-page'
+import { GALLERY_SCRIPT } from '../../shared/utils/event-page-head'
 import { renderEventMarkdown, renderEventPageHtml, resolveEventHref } from '../../shared/utils/event-page-render'
 import { parseShortDomains, slugToShortUrl } from '../../shared/utils/short-domains'
 
@@ -138,7 +139,8 @@ describe('event photo gallery', () => {
       images: [{ src: '/_assets/images/frost/a.jpg', alt: 'The "dance" floor' }, { src: '/_assets/images/frost/b.jpg' }],
     })
     const html = renderEventPageHtml(page, options())
-    expect(html).toContain('<div class="photos"><div class="gallery">')
+    expect(html).toContain('<div class="photos"><div class="strip"><div class="gallery">')
+    expect(html).toContain(`${GALLERY_SCRIPT}</body>`)
     expect(html).toContain('src="https://puppy.events/_assets/images/frost/a.jpg" alt="The &quot;dance&quot; floor"')
     expect(html).toContain('<meta property="og:image" content="https://puppy.events/_assets/images/frost/a.jpg">')
     expect(html).not.toContain('class="hero"')
@@ -152,6 +154,32 @@ describe('event photo gallery', () => {
     const html = renderEventPageHtml(page, options())
     expect(html).toContain('<div class="photos"><img class="shot"')
     expect(html).not.toContain('javascript:')
+  })
+})
+
+describe('photo fit and focus', () => {
+  const page = (images: unknown[]) => EventPageSchema.parse({ title: 'Frost', images })
+
+  it('keeps the default markup for photos stored before fit and focus existed', () => {
+    const html = renderEventPageHtml(page([{ src: '/_assets/images/frost/a.jpg' }]), options())
+    expect(html).toContain('<div class="photos"><img class="shot" src="https://puppy.events/_assets/images/frost/a.jpg"')
+  })
+
+  it('moves a cropped photo to its focus point', () => {
+    const html = renderEventPageHtml(page([{ src: '/_assets/images/frost/a.jpg', focusX: 20.4, focusY: 100 }]), options())
+    expect(html).toContain('<img class="shot" style="object-position:20% 100%" src=')
+  })
+
+  it('shows a whole photo at its own shape alone, and inside the frame in a strip', () => {
+    const whole = { src: '/_assets/images/frost/a.jpg', fit: 'whole', focusX: 10 }
+    expect(renderEventPageHtml(page([whole]), options())).toContain('<img class="shot whole solo" src=')
+    const strip = renderEventPageHtml(page([whole, { src: '/_assets/images/frost/b.jpg' }]), options())
+    expect(strip).toContain('<div class="gallery"><img class="shot whole" src=')
+    expect(strip).not.toContain('solo"')
+  })
+
+  it('rejects a focus outside the photo', () => {
+    expect(EventPageSchema.safeParse({ title: 'Frost', images: [{ src: '/a.jpg', focusX: 140 }] }).success).toBe(false)
   })
 })
 
@@ -181,17 +209,31 @@ describe('links layout', () => {
     expect(html).toContain('<span class="s">A furry &lt;weekend&gt;</span>')
     expect(html).toContain('<span class="u">furwoodcampout.com</span>')
     expect(html).toContain('style="--c:#3fb06f"')
-    expect(html).toContain('<span class="gallery"><img class="shot" src="https://puppy.events/_assets/images/hub/f1.jpg" alt="Group photo"')
-    // One photo: no gallery wrapper.
-    expect(html).toContain('</span><img class="shot" src="https://puppy.events/_assets/images/hub/b1.jpg"')
+    // Several photos: a strip that is its own link (out of the tab order), with arrows beside it, not inside it.
+    expect(html).toContain('<div class="strip"><a class="gallery" href="https://hub.puppy.events/furwood" target="_blank" rel="noopener" tabindex="-1"><img class="shot" src="https://puppy.events/_assets/images/hub/f1.jpg" alt="Group photo"')
+    expect(html).toContain('</a><button class="nav prev" type="button" aria-label="Previous photo">')
+    expect(html).toContain('<button class="nav next" type="button" aria-label="Next photo">')
+    // One photo: a plain linked photo, no strip and no arrows.
+    expect(html).toContain('<a class="photo" href="https://baddogparty.com/" target="_blank" rel="noopener" tabindex="-1"><img class="shot" src="https://puppy.events/_assets/images/hub/b1.jpg"')
+    // The title row is the card's main link; no link holds a button.
+    expect(html).toContain('<li class="card on" style="--c:#3fb06f"><a class="link" href="https://hub.puppy.events/furwood" target="_blank" rel="noopener"><span class="row">')
+    expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<button/s)
     expect(html).toContain('BAD DOG<sup class="r">®</sup>')
     expect(html).toContain('/event/undefined-logo.svg')
     expect(html).toContain('EIN&nbsp;33&#8209;3432965. BAD DOG<sup class="r">®</sup> is a registered trademark')
     expect(html).toContain('<meta property="og:image" content="https://puppy.events/_assets/images/hub/f1.jpg">')
-    // No Google Fonts and no executable script on a hub page.
+    // No Google Fonts. Two scripts: the JSON-LD data and the fixed strip-arrow script.
     expect(html).not.toContain('fonts.googleapis.com')
-    expect(html.match(/<script/g)).toHaveLength(1)
+    expect(html.match(/<script/g)).toHaveLength(2)
     expect(html).toContain('<script type="application/ld+json">')
+    expect(html).toContain(`${GALLERY_SCRIPT}</body>`)
+  })
+
+  it('carries no script when no card has a strip of photos', () => {
+    const page = EventPageSchema.parse({ layout: 'links', title: 'Hub', cards: [{ title: 'One', href: '/one', images: [{ src: '/_assets/images/hub/a.jpg' }] }] })
+    const html = renderEventPageHtml(page, options('hub'))
+    expect(html.match(/<script/g)).toHaveLength(1)
+    expect(html).not.toContain('class="nav')
   })
 
   it('points card links at the page\'s own links, and straight at their destination when known', () => {
@@ -206,7 +248,7 @@ describe('links layout', () => {
 
   it('shows a card with an unusable link as plain text, not a link', () => {
     const html = renderEventPageHtml(hub, options('hub'))
-    expect(html).toContain('<li><div class="link"')
+    expect(html).toContain('<li class="card" style="--c:#ea580c"><div class="link"')
     expect(html).not.toContain('javascript:')
   })
 

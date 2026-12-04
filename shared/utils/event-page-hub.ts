@@ -9,7 +9,7 @@
 
 import type { EventPage, EventPageCard } from '../schemas/event-page'
 import type { EventPageRenderOptions } from './event-page-links'
-import { eventPageLogo, renderEventPageHead, renderGallery } from './event-page-head'
+import { eventPageLogo, GALLERY_NAV_CSS, galleryScriptFor, renderEventPageHead, renderGallery } from './event-page-head'
 import { escapeHtml, eventLinkAttrs, eventLinkSlug, resolveEventHref } from './event-page-links'
 
 type IconName = EventPageCard['icon']
@@ -47,11 +47,16 @@ function renderCard(card: EventPageCard, page: EventPage, options: EventPageRend
   const external = !!url && /^https?:/i.test(url)
   const accent = card.accent || page.accent
   const icon = eventPageIconSvg(card.icon)
-  const inner = `<span class="row">${icon ? `<span class="ico">${icon}</span>` : ''}<span class="txt"><span class="t">${text(card.title)}${card.badge ? ` <span class="pill">${e(card.badge)}</span>` : ''}</span>${card.text ? `<span class="s">${text(card.text)}</span>` : ''}${card.label ? `<span class="u">${e(card.label)}</span>` : ''}</span><svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>${renderGallery(card.images, options, resolveEventHref, 'span')}`
+  const row = `<span class="row">${icon ? `<span class="ico">${icon}</span>` : ''}<span class="txt"><span class="t">${text(card.title)}${card.badge ? ` <span class="pill">${e(card.badge)}</span>` : ''}</span>${card.text ? `<span class="s">${text(card.text)}</span>` : ''}${card.label ? `<span class="u">${e(card.label)}</span>` : ''}</span><svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>`
+  // The card is a box holding two links to the same place: the title row
+  // (stretched over the whole card) and the photos, which sit above it so they
+  // can be swiped and so the strip's arrows are not inside a link.
+  const link = attrs ? `${attrs}${external ? ' target="_blank" rel="noopener"' : ''}` : undefined
+  const photos = renderGallery(card.images, options, resolveEventHref, link)
   // A card whose link cannot be used (unsafe scheme) still shows, just not as a link.
-  return attrs
-    ? `<li><a class="link" style="--c:${e(accent)}" ${attrs}${external ? ' target="_blank" rel="noopener"' : ''}>${inner}</a></li>`
-    : `<li><div class="link" style="--c:${e(accent)}">${inner}</div></li>`
+  return link
+    ? `<li class="card on" style="--c:${e(accent)}"><a class="link" ${link}>${row}</a>${photos}</li>`
+    : `<li class="card" style="--c:${e(accent)}"><div class="link">${row}</div>${photos}</li>`
 }
 
 function summary(page: EventPage): string {
@@ -113,13 +118,19 @@ section{margin-top:26px}
 h2{margin:0 0 10px 4px;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
 h2::before{content:"";width:22px;height:6px;border-radius:3px;background:var(--rainbow)}
 ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.link{--c:var(--accent);position:relative;display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;min-height:82px;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 16%,transparent),color-mix(in srgb,var(--tint) 3%,transparent) 70%);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:var(--radius);color:inherit;text-decoration:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s ease,background .15s ease,border-color .15s ease,box-shadow .15s ease}
-a.link:hover,a.link:focus-visible{border-color:var(--c);box-shadow:0 8px 30px color-mix(in srgb,var(--c) 30%,transparent);transform:translateY(-2px);outline:none}
-a.link:active{transform:translateY(0) scale(.99)}
+.card{--c:var(--accent);position:relative;display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;min-height:82px;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 16%,transparent),color-mix(in srgb,var(--tint) 3%,transparent) 70%);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:var(--radius);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s ease,background .15s ease,border-color .15s ease,box-shadow .15s ease}
+.link{display:block;color:inherit;text-decoration:none;outline:none}
+a.link::before{content:"";position:absolute;inset:0;border-radius:inherit}
+.photo{position:relative;z-index:1;display:block}
+.card.on:hover,.card.on:focus-within{border-color:var(--c);box-shadow:0 8px 30px color-mix(in srgb,var(--c) 30%,transparent);transform:translateY(-2px)}
+.card.on:has(a:active){transform:translateY(0) scale(.99)}
 .row{display:flex;align-items:center;gap:14px;width:100%}
 .shot{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;object-fit:cover;border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
-.gallery{display:flex;gap:8px;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-radius:12px}
+.shot.whole{object-fit:contain;background:rgba(0,0,0,.35)}
+.shot.solo{aspect-ratio:auto;max-height:640px}
+.gallery{display:flex;gap:8px;width:100%;color:inherit;text-decoration:none;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-radius:12px}
 .gallery::-webkit-scrollbar{display:none}
+${GALLERY_NAV_CSS}
 .gallery .shot{flex:0 0 86%;width:86%;scroll-snap-align:start}
 .gallery .shot:last-child{scroll-snap-align:end}
 .ico{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
@@ -129,7 +140,7 @@ a.link:active{transform:translateY(0) scale(.99)}
 .s{display:block;font-size:.86rem;color:var(--muted)}
 .u{display:block;font-size:.76rem;color:color-mix(in srgb,var(--c) 75%,var(--text));opacity:.85;margin-top:2px}
 .arrow{flex:none;color:var(--muted);opacity:.6;transition:transform .15s,opacity .15s,color .15s}
-a.link:hover .arrow,a.link:focus-visible .arrow{transform:translateX(3px);opacity:1;color:var(--c)}
+.card.on:hover .arrow,.card.on:focus-within .arrow{transform:translateX(3px);opacity:1;color:var(--c)}
 .pill{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.04em;vertical-align:2px;background:var(--c);color:#fff}
 footer{margin-top:44px;text-align:center;font-size:.8rem;color:var(--muted)}
 footer a{color:var(--muted)}
@@ -183,6 +194,6 @@ ${cards}
 <p class="legal">Undefined is a Washington 501(c)(3) nonprofit, EIN&nbsp;33&#8209;3432965.${page.footnote ? ` ${text(page.footnote)}` : ''}</p>
 </footer>
 </main>
-</body>
+${galleryScriptFor(cards)}</body>
 </html>`
 }

@@ -199,7 +199,7 @@ function move(index: number, by: number) {
             :max="EVENT_PAGE_MAX_CARD_IMAGES"
             @update:model-value="update(index, 'images', $event)"
           />
-          <FieldDescription>With two or more, visitors swipe between them. Photos are cropped to 16:9.</FieldDescription>
+          <FieldDescription>With two or more, visitors swipe between them. A photo fills a 16:9 frame, so click it to choose the part shown, or switch it to show the whole photo.</FieldDescription>
         </Field>
       </FieldGroup>
     </section>

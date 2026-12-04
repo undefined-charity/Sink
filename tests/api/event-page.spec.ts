@@ -86,7 +86,7 @@ describe('/api/page', () => {
     expect(html).toContain('<h1><span>Undefined</span></h1>')
     expect(html).toMatch(new RegExp(`href="https://furwoodcampout\\.com/" ping="[^"]*/${slug}-furwood"`))
     expect(html).toContain('href="https://example.org/"')
-    expect(html).toContain('<span class="gallery">')
+    expect(html).toContain('<div class="strip"><a class="gallery" ')
     expect(html).toContain('<span class="pill">21+</span>')
   })
 

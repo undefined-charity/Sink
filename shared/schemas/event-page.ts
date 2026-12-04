@@ -21,9 +21,16 @@ export const EVENT_PAGE_MAX_CARD_IMAGES = 8
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
+export const EVENT_PAGE_IMAGE_FITS = ['cover', 'whole'] as const
+
 export const EventPageImageSchema = z.object({
   src: z.string().trim().min(1).max(2048),
   alt: z.string().trim().max(300).default(''),
+  // 'cover' fills the 16:9 frame and crops the rest; 'whole' shows the entire photo.
+  fit: z.enum(EVENT_PAGE_IMAGE_FITS).default('cover'),
+  // With 'cover': the part of the photo kept in view, as a percentage from the left and top.
+  focusX: z.number().min(0).max(100).default(50),
+  focusY: z.number().min(0).max(100).default(50),
 })
 
 export type EventPageImage = z.infer<typeof EventPageImageSchema>
