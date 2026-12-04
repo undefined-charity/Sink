@@ -4,8 +4,9 @@
 import type { EventPageCard } from '#shared/schemas/event-page'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
 import { emptyEventPageCard, EVENT_PAGE_ICONS, EVENT_PAGE_MAX_CARD_IMAGES, EVENT_PAGE_MAX_CARDS } from '#shared/schemas/event-page'
+import { eventLinkSlug } from '#shared/utils/event-page-links'
 
-defineProps<{
+const props = defineProps<{
   slug: string
   idPrefix: string
   /** Page accent, shown for cards that have no colour of their own. */
@@ -13,6 +14,19 @@ defineProps<{
 }>()
 
 const cards = defineModel<EventPageCard[]>({ required: true })
+
+const { shortUrlLabel } = useShortDomains()
+
+/** What a card's link does, in words: which short link it uses, or that it goes straight out. */
+function linkHint(href: string): { kind: 'empty' | 'short' | 'direct' | 'invalid', address?: string } {
+  const value = href.trim()
+  if (!value)
+    return { kind: 'empty' }
+  if (/^https?:\/\//i.test(value))
+    return { kind: 'direct' }
+  const linkSlug = props.slug.trim() ? eventLinkSlug(value, props.slug.trim().toLowerCase()) : undefined
+  return linkSlug ? { kind: 'short', address: shortUrlLabel(linkSlug) } : { kind: 'invalid' }
+}
 
 const ICON_LABELS: Record<EventPageCard['icon'], string> = {
   none: 'No icon',
@@ -113,8 +127,17 @@ function move(index: number, by: number) {
               Link
             </FieldLabel>
             <Input :id="`${idPrefix}-card-${index}-href`" :model-value="card.href" placeholder="/furwood" @update:model-value="update(index, 'href', String($event))" />
-            <FieldDescription>
-              <code>/furwood</code> points at this page's own link, so you can change where it goes and see its clicks. A full <code>https://</code> address also works.
+            <FieldDescription v-if="linkHint(card.href).kind === 'short'">
+              Uses the short link <code>{{ linkHint(card.href).address }}</code>. Edit that link to change where the card goes. Its clicks are counted there.
+            </FieldDescription>
+            <FieldDescription v-else-if="linkHint(card.href).kind === 'direct'">
+              Goes straight to this address. Clicks are not counted.
+            </FieldDescription>
+            <FieldDescription v-else-if="linkHint(card.href).kind === 'invalid'">
+              Start with <code>/</code> for a short link under this page, or paste a full <code>https://</code> address.
+            </FieldDescription>
+            <FieldDescription v-else>
+              Type a path such as <code>/tickets</code> to use a short link under this page, or paste a full <code>https://</code> address.
             </FieldDescription>
           </Field>
           <Field>
